@@ -159,6 +159,7 @@ export default function TransactionSheet({ initial, onClose }) {
     <div className="sheet-backdrop" onClick={onClose}>
       <form
         className="sheet"
+        noValidate
         role="dialog"
         aria-modal="true"
         aria-label={editing ? 'Edit transaksi' : 'Tambah transaksi'}
