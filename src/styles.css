@@ -1326,6 +1326,21 @@ input[type='datetime-local']::-webkit-date-and-time-value {
   padding: calc(24px + var(--safe-top)) 24px calc(24px + var(--safe-bottom));
   text-align: center;
 }
+.error-box {
+  max-width: 420px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--red-soft);
+  color: var(--red);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 13px;
+  word-break: break-word;
+  text-align: left;
+}
+.kv.diag {
+  width: 100%;
+  max-width: 420px;
+}
 .setup h1 {
   font-size: 20px;
 }

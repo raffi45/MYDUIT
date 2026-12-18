@@ -7,7 +7,23 @@ import Stats from './pages/Stats'
 import Settings from './pages/Settings'
 import { FinanceProvider, useFinance } from './context/FinanceContext'
 import { ThemeProvider } from './context/ThemeContext'
-import { isConfigured } from './lib/supabase'
+import { isConfigured, keyKind, supabaseHost } from './lib/supabase'
+
+/** Terjemahkan pesan error umum menjadi petunjuk perbaikan. */
+function diagnose(msg = '') {
+  const m = msg.toLowerCase()
+  if (m.includes('invalid api key') || m.includes('no api key') || m.includes('jwt'))
+    return 'Key tidak cocok dengan project. Salin ulang "anon public" / "publishable" key dari project yang SAMA dengan URL di atas, simpan di Vercel/Netlify, lalu Redeploy.'
+  if (m.includes('secret api key') || keyKind.startsWith('SECRET'))
+    return 'Anda memakai secret key. Ganti dengan anon/publishable key, lalu Redeploy.'
+  if (m.includes('does not exist') || m.includes('could not find the table') || m.includes('schema cache'))
+    return 'Tabel/fungsi tidak ditemukan di project ini. Kemungkinan schema.sql dijalankan di project Supabase lain, atau gagal di tengah. Cek nama project di atas, jalankan ulang schema.sql, lalu "Coba lagi".'
+  if (m.includes('permission denied'))
+    return 'Hak akses anon belum ada. Jalankan ulang seluruh schema.sql (bagian 6 berisi GRANT), lalu "Coba lagi".'
+  if (m.includes('failed to fetch') || m.includes('load failed') || m.includes('network'))
+    return 'Tidak bisa menghubungi Supabase. Periksa VITE_SUPABASE_URL (harus https://xxxx.supabase.co), pastikan project tidak sedang di-pause, lalu Redeploy.'
+  return 'Kirimkan pesan error di atas untuk dibantu diagnosis.'
+}
 
 function SetupNotice() {
   return (
@@ -58,10 +74,18 @@ function Shell() {
     return (
       <div className="setup">
         <h1>Gagal memuat data</h1>
-        <p className="muted">{error}</p>
-        <p className="small">
-          Pastikan file <code>supabase/schema.sql</code> sudah dijalankan di Supabase SQL Editor dan key yang dipakai benar.
-        </p>
+        <p className="error-box">{error}</p>
+        <p className="small">{diagnose(error)}</p>
+        <dl className="kv diag">
+          <div>
+            <dt>Project Supabase</dt>
+            <dd>{supabaseHost}</dd>
+          </div>
+          <div>
+            <dt>Jenis key</dt>
+            <dd>{keyKind}</dd>
+          </div>
+        </dl>
         <button type="button" className="btn btn-primary" onClick={refresh}>
           Coba lagi
         </button>

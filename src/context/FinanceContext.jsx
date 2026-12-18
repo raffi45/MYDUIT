@@ -24,7 +24,15 @@ export function FinanceProvider({ children }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [a, s, b] = await Promise.all([api.fetchAccounts(), api.fetchSettings(), api.fetchBudget()])
+      const step = (label, p) =>
+        p.catch((e) => {
+          throw new Error(`[${label}] ${e.message || e}`)
+        })
+      const [a, s, b] = await Promise.all([
+        step('accounts', api.fetchAccounts()),
+        step('weekly_settings', api.fetchSettings()),
+        step('get_weekly_budget', api.fetchBudget()),
+      ])
       setAccounts(a || [])
       setSettings(s)
       setBudget(b)
