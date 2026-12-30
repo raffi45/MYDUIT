@@ -80,6 +80,21 @@ export async function updateAccount(id, { name, color, initial_balance }) {
   )
 }
 
+export async function createAccount({ name, code, color, initial_balance }) {
+  return check(
+    await supabase.rpc('create_account', {
+      p_name: name,
+      p_code: code,
+      p_color: color,
+      p_initial_balance: initial_balance,
+    }),
+  )
+}
+
+export async function deleteAccount(id) {
+  return check(await supabase.rpc('delete_account', { p_id: id }))
+}
+
 export async function updateWeeklyLimit(limit) {
   return check(await supabase.rpc('update_weekly_limit', { p_limit: limit, p_tz: TZ }))
 }

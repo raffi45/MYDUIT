@@ -201,6 +201,51 @@ begin
   return r;
 end $$;
 
+-- Tambah rekening baru (mis. BCA, Mandiri, GoPay, OVO, Tabungan).
+-- Kode: 2–12 karakter huruf besar/angka/_ dan harus unik.
+create or replace function public.create_account(
+  p_name text, p_code text, p_color text, p_initial_balance bigint)
+returns public.accounts
+language plpgsql security definer set search_path = public as $$
+declare
+  r public.accounts;
+  v_code text := upper(trim(coalesce(p_code, '')));
+  v_name text := trim(coalesce(p_name, ''));
+begin
+  if v_name = '' or length(v_name) > 40 then
+    raise exception 'Nama rekening wajib diisi (maks. 40 karakter)';
+  end if;
+  if v_code !~ '^[A-Z0-9_]{2,12}$' then
+    raise exception 'Kode rekening 2–12 karakter: huruf, angka, atau _';
+  end if;
+  if exists (select 1 from accounts where code = v_code) then
+    raise exception 'Kode rekening % sudah dipakai', v_code;
+  end if;
+  insert into accounts (name, code, color, initial_balance, sort_order)
+  values (v_name, v_code,
+          coalesce(nullif(trim(p_color), ''), '#64748b'),
+          coalesce(p_initial_balance, 0),
+          coalesce((select max(sort_order) from accounts), 0) + 1)
+  returning * into r;
+  return r;
+end $$;
+
+-- Hapus rekening: hanya jika belum punya transaksi, dan bukan rekening bawaan.
+create or replace function public.delete_account(p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_code text;
+begin
+  select code into v_code from accounts where id = p_id;
+  if not found then raise exception 'Rekening tidak ditemukan'; end if;
+  if v_code in ('BRI', 'DANA', 'CASH') then
+    raise exception 'Rekening bawaan % tidak bisa dihapus', v_code;
+  end if;
+  if exists (select 1 from transactions where account_id = p_id or to_account_id = p_id) then
+    raise exception 'Rekening masih punya transaksi. Hapus/pindahkan transaksinya dulu.';
+  end if;
+  delete from accounts where id = p_id;
+end $$;
+
 -- Hitung ulang semua saldo dari nol (initial_balance + seluruh transaksi).
 create or replace function public.recalculate_balances()
 returns void language plpgsql security definer set search_path = public as $$
@@ -349,6 +394,8 @@ revoke all on function public.trg_accounts_initial()     from public, anon, auth
 grant execute on function public.save_transaction(uuid, text, bigint, uuid, uuid, bigint, text, text, timestamptz) to anon, authenticated;
 grant execute on function public.delete_transaction(uuid)                        to anon, authenticated;
 grant execute on function public.update_account(uuid, text, text, bigint)        to anon, authenticated;
+grant execute on function public.create_account(text, text, text, bigint)        to anon, authenticated;
+grant execute on function public.delete_account(uuid)                            to anon, authenticated;
 grant execute on function public.recalculate_balances()                          to anon, authenticated;
 grant execute on function public.get_weekly_budget(text, timestamptz)            to anon, authenticated;
 grant execute on function public.update_weekly_limit(bigint, text)               to anon, authenticated;

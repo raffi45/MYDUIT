@@ -102,6 +102,11 @@ lalu `npm install` dan `npm run dev`.
   Saat limit diubah, rollover sampai minggu lalu "dibekukan" dengan limit lama, dan limit baru berlaku mulai minggu ini.
   Zona waktu mengikuti perangkat (mis. `Asia/Jayapura`).
 - Warna indikator: **hijau** aman, **kuning** > 80% terpakai, **merah** minus/overbudget.
+- **Rekening tambahan** (Pengaturan → Rekening → *Tambah rekening*): buat rekening lain seperti BCA, Mandiri,
+  GoPay, OVO, atau Tabungan dengan nama, kode unik, saldo awal, dan warna. Rekening baru langsung muncul di kartu
+  beranda, pilihan rekening transaksi/transfer, filter riwayat, dan statistik. Lewat RPC `create_account` /
+  `delete_account`; rekening hanya bisa dihapus bila belum punya transaksi, dan BRI/DANA/Cash bawaan tidak bisa dihapus.
+  Untuk database yang sudah berjalan, jalankan ulang seluruh `schema.sql` (aman, data tidak terhapus).
 
 ## Optimasi iPhone 11 / Safari iOS
 

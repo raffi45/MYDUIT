@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import Header from '../components/Header'
 import Money from '../components/Money'
 import AmountInput from '../components/AmountInput'
-import { IconDownload, IconRefresh } from '../components/Icons'
+import { IconDownload, IconPlus, IconRefresh, IconTrash } from '../components/Icons'
 import { useFinance } from '../context/FinanceContext'
 import { useTheme } from '../context/ThemeContext'
 import * as api from '../lib/api'
@@ -33,6 +33,21 @@ function AccountEditor({ account, onSaved }) {
     } catch (e) {
       notify(e.message, 'error')
     } finally {
+      setSaving(false)
+    }
+  }
+
+  const removable = !BUILTIN_CODES.includes(account.code)
+
+  const remove = async () => {
+    if (!window.confirm(`Hapus rekening ${account.name}? Hanya bisa jika belum ada transaksi.`)) return
+    setSaving(true)
+    try {
+      await api.deleteAccount(account.id)
+      notify('Rekening dihapus')
+      onSaved()
+    } catch (e) {
+      notify(e.message, 'error')
       setSaving(false)
     }
   }
@@ -72,8 +87,152 @@ function AccountEditor({ account, onSaved }) {
               {saving ? 'Menyimpan…' : 'Simpan'}
             </button>
           </div>
+          {removable && (
+            <button type="button" className="btn btn-danger-soft btn-block" disabled={saving} onClick={remove}>
+              <IconTrash width={18} height={18} /> Hapus rekening
+            </button>
+          )}
         </div>
       )}
+    </div>
+  )
+}
+
+const BUILTIN_CODES = ['BRI', 'DANA', 'CASH']
+
+// Isian cepat untuk rekening yang umum dipakai; semua tetap bisa diubah.
+const ACCOUNT_PRESETS = [
+  { code: 'BCA', name: 'Bank BCA', color: '#0060af' },
+  { code: 'MANDIRI', name: 'Bank Mandiri', color: '#f59e0b' },
+  { code: 'BNI', name: 'Bank BNI', color: '#f97316' },
+  { code: 'BSI', name: 'Bank BSI', color: '#14b8a6' },
+  { code: 'GOPAY', name: 'GoPay', color: '#00aed6' },
+  { code: 'OVO', name: 'OVO', color: '#4c2a86' },
+  { code: 'SPAY', name: 'ShopeePay', color: '#ee4d2d' },
+  { code: 'TABUNGAN', name: 'Tabungan', color: '#db2777' },
+]
+
+function AddAccountForm({ existingCodes, onSaved }) {
+  const { notify } = useFinance()
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [code, setCode] = useState('')
+  const [color, setColor] = useState('#64748b')
+  const [initial, setInitial] = useState(0)
+  const [saving, setSaving] = useState(false)
+
+  const reset = () => {
+    setName('')
+    setCode('')
+    setColor('#64748b')
+    setInitial(0)
+  }
+
+  const applyPreset = (p) => {
+    setName(p.name)
+    setCode(p.code)
+    setColor(p.color)
+  }
+
+  const save = async () => {
+    const c = code.trim().toUpperCase()
+    if (!name.trim()) return notify('Isi nama rekening', 'error')
+    if (!/^[A-Z0-9_]{2,12}$/.test(c)) return notify('Kode 2–12 karakter: huruf, angka, atau _', 'error')
+    if (existingCodes.includes(c)) return notify(`Kode ${c} sudah dipakai`, 'error')
+    setSaving(true)
+    try {
+      await api.createAccount({ name: name.trim(), code: c, color, initial_balance: initial })
+      notify('Rekening ditambahkan')
+      reset()
+      setOpen(false)
+      onSaved()
+    } catch (e) {
+      notify(e.message, 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="btn btn-ghost btn-block" onClick={() => setOpen(true)}>
+        <IconPlus width={18} height={18} /> Tambah rekening
+      </button>
+    )
+  }
+
+  const presets = ACCOUNT_PRESETS.filter((p) => !existingCodes.includes(p.code))
+
+  return (
+    <div className="acc-row">
+      <div className="acc-row-form" style={{ paddingTop: 12 }}>
+        <strong>Rekening baru</strong>
+        {presets.length > 0 && (
+          <div className="field">
+            <span className="field-label">Pilih cepat</span>
+            <div className="chips">
+              {presets.map((p) => (
+                <button
+                  key={p.code}
+                  type="button"
+                  className={`chip acc-chip-btn${code === p.code ? ' active' : ''}`}
+                  style={{ '--acc': p.color }}
+                  onClick={() => applyPreset(p)}
+                >
+                  <span className="chip-dot" />
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <label className="field">
+          <span className="field-label">Nama</span>
+          <input
+            className="input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={40}
+            placeholder="mis. Bank BCA, GoPay, Tabungan"
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">Kode singkat</span>
+          <input
+            className="input"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''))}
+            maxLength={12}
+            autoCapitalize="characters"
+            autoCorrect="off"
+            placeholder="mis. BCA"
+          />
+          <span className="field-hint">Tampil di kartu & pilihan rekening. Tidak bisa diubah setelah dibuat.</span>
+        </label>
+        <div className="field">
+          <span className="field-label">Saldo awal</span>
+          <AmountInput size="md" value={initial} onChange={setInitial} ariaLabel="Saldo awal rekening baru" />
+        </div>
+        <label className="field">
+          <span className="field-label">Warna kartu</span>
+          <input className="input color-input" type="color" value={color} onChange={(e) => setColor(e.target.value)} />
+        </label>
+        <div className="row-actions">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              reset()
+              setOpen(false)
+            }}
+          >
+            Batal
+          </button>
+          <button type="button" className="btn btn-primary" disabled={saving} onClick={save}>
+            {saving ? 'Menyimpan…' : 'Tambah'}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
@@ -189,6 +348,7 @@ export default function Settings() {
             {accounts.map((a) => (
               <AccountEditor key={a.id} account={a} onSaved={reloadAll} />
             ))}
+            <AddAccountForm existingCodes={accounts.map((a) => a.code)} onSaved={reloadAll} />
           </div>
           <button type="button" className="btn btn-ghost btn-block" disabled={busy === 'recalc'} onClick={recalc}>
             <IconRefresh width={18} height={18} /> {busy === 'recalc' ? 'Menghitung…' : 'Hitung ulang saldo'}
